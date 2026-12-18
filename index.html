@@ -3,28 +3,160 @@
 <head>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
-  <meta name="theme-color" content="#0f0f0f">
-  <title>Brizuela Competición - Taller</title>
+  <meta name="theme-color" content="#0b0d10">
+  <meta name="description" content="Sistema SaaS en tiempo real para talleres mecánicos: turnos, tablero, historial por patente, presupuestos, WhatsApp y suscripciones.">
+  <title>Brizuela Competición • Gestión de Taller</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700;800&family=Space+Grotesk:wght@600;700&display=swap" rel="stylesheet">
   <link rel="stylesheet" href="styles.css">
 </head>
 <body>
-  <div class="app-shell">
+
+  <!-- PANTALLA DE ACCESO (USUARIO Y CONTRASEÑA) -->
+  <section id="auth-gate" class="auth-gate hidden" aria-label="Inicio de sesión">
+    <div class="auth-card animate-in">
+      <div class="auth-brand">
+        <div class="logo-badge">🏁</div>
+        <div>
+          <h1>Brizuela Competición</h1>
+          <p>Sistema Inteligente de Taller • Tiempo Real</p>
+        </div>
+      </div>
+
+      <div class="auth-tabs" role="tablist">
+        <button type="button" id="auth-tab-login" class="active" data-auth-mode="login">Iniciar sesión</button>
+        <button type="button" id="auth-tab-register" data-auth-mode="register">Crear cuenta</button>
+      </div>
+
+      <form id="auth-form" class="auth-form">
+        <label class="field auth-register-only hidden">
+          <span>Nombre de tu taller *</span>
+          <input id="auth-taller" type="text" placeholder="Ej: Brizuela Competición" autocomplete="organization">
+        </label>
+
+        <label class="field auth-register-only hidden">
+          <span>WhatsApp del taller (para que te escriban clientes)</span>
+          <input id="auth-wa" type="tel" placeholder="Ej: 2966 123456" autocomplete="tel">
+        </label>
+
+        <label class="field">
+          <span>Usuario o Email *</span>
+          <input id="auth-user" type="text" placeholder="Ej: kevin@brizuela.com o kevin" autocomplete="username" required>
+        </label>
+
+        <label class="field">
+          <span>Contraseña *</span>
+          <div class="pass-wrap">
+            <input id="auth-pass" type="password" placeholder="Mínimo 4 caracteres" autocomplete="current-password" required>
+            <button type="button" id="btn-toggle-pass" class="icon-btn" aria-label="Mostrar u ocultar contraseña">👁️</button>
+          </div>
+        </label>
+
+        <label class="remember-row">
+          <input id="auth-remember" type="checkbox" checked>
+          <span>Mantener sesión iniciada en este dispositivo</span>
+        </label>
+
+        <p id="auth-error" class="form-error hidden" role="alert"></p>
+
+        <button type="submit" id="auth-submit" class="btn-main">Ingresar al Taller →</button>
+      </form>
+
+      <div id="auth-first-hint" class="auth-hint">
+        <small>💡 Primera vez aquí: tocá <b>Crear cuenta</b> para definir tu usuario y contraseña de administrador.</small>
+      </div>
+    </div>
+  </section>
+
+  <!-- VISTA PÚBLICA EN TIEMPO REAL PARA EL CLIENTE (?track=...) -->
+  <section id="client-portal" class="client-portal hidden" aria-label="Seguimiento del vehículo">
+    <div class="portal-card animate-in">
+      <header class="portal-header">
+        <span class="portal-chip">● SEGUIMIENTO EN VIVO</span>
+        <h1 id="portal-taller-nombre">🏁 Brizuela Competición</h1>
+        <p id="portal-subtitulo">Estado actual de tu vehículo en el taller</p>
+      </header>
+
+      <div id="portal-loading" class="portal-body">
+        <p class="hint">Conectando en tiempo real con el taller...</p>
+      </div>
+
+      <div id="portal-content" class="portal-body hidden">
+        <div class="portal-vehicle">
+          <div>
+            <h2 id="portal-auto">Vehículo</h2>
+            <p id="portal-cliente">Cliente</p>
+          </div>
+          <span id="portal-patente" class="plate">---</span>
+        </div>
+
+        <div class="progress-steps" id="portal-steps">
+          <div class="step" data-step="Espera"><span>1</span><small>En Espera</small></div>
+          <div class="step" data-step="Diagnóstico"><span>2</span><small>Revisión</small></div>
+          <div class="step" data-step="Reparación"><span>3</span><small>Reparación</small></div>
+          <div class="step" data-step="Listo"><span>4</span><small>Listo</small></div>
+        </div>
+
+        <div class="portal-detail-box">
+          <h3>Trabajo / Diagnóstico</h3>
+          <p id="portal-problema">Sin detalles cargados.</p>
+          <p id="portal-km" class="muted-line"></p>
+        </div>
+
+        <div id="portal-presu-box" class="portal-detail-box hidden">
+          <h3>Presupuesto Estimado</h3>
+          <div id="portal-presu-items"></div>
+          <div class="portal-total">
+            <span>Total</span>
+            <b id="portal-presu-total">$0</b>
+          </div>
+        </div>
+
+        <div class="portal-wa-actions">
+          <button type="button" id="btn-portal-aprobar" class="btn-wa">✅ Aprobar presupuesto por WhatsApp</button>
+          <button type="button" id="btn-portal-consultar" class="btn-sec">💬 Consultar al taller por WhatsApp</button>
+        </div>
+      </div>
+
+      <div id="portal-not-found" class="portal-body hidden">
+        <p class="empty-state">No encontramos esa orden de trabajo o ya fue retirada.</p>
+      </div>
+    </div>
+  </section>
+
+  <!-- APLICACIÓN PRINCIPAL DEL TALLER -->
+  <div id="app-shell" class="app-shell hidden">
     <header class="topbar">
       <div class="brand">
-        <h1>🏁 BRIZUELA COMPETICIÓN</h1>
-        <p>Río Gallegos • Gestión de Taller</p>
+        <div class="brand-title-row">
+          <h1 id="header-taller-nombre">🏁 BRIZUELA COMPETICIÓN</h1>
+          <span id="mode-badge" class="mode-badge simple">SIMPLE</span>
+        </div>
+        <p id="header-taller-sub">Gestión de Taller • Tiempo Real</p>
       </div>
-      <div class="sync-pill" id="sync-status" title="Estado de sincronización">
-        <span class="dot" id="sync-dot"></span>
-        <span id="sync-label">Modo Local</span>
+
+      <div class="topbar-right">
+        <div class="sync-pill" id="sync-status" title="Estado de sincronización en tiempo real">
+          <span class="dot" id="sync-dot"></span>
+          <span id="sync-label">Modo Local</span>
+        </div>
+        <button type="button" id="btn-open-sub" class="sub-chip" title="Ver estado de suscripción">
+          💎 <span id="sub-chip-label">Plan Prueba</span>
+        </button>
+        <button type="button" id="btn-logout" class="btn-icon-pill" title="Cerrar sesión">
+          👤 <span id="current-user-label">Admin</span> • Salir
+        </button>
       </div>
     </header>
 
     <nav class="nav-tabs" aria-label="Navegación principal">
-      <button id="tab-turnos" class="active" data-screen="turnos">🚗 Taller</button>
-      <button id="tab-nuevo" data-screen="nuevo">➕ Nuevo Turno</button>
-      <button id="tab-presu" data-screen="presu">🧾 Presupuesto</button>
-      <button id="tab-sync" data-screen="sync">🔄 Sync / Datos</button>
+      <button type="button" id="tab-turnos" class="active" data-screen="turnos">🚗 Taller</button>
+      <button type="button" id="tab-nuevo" data-screen="nuevo">➕ Ingreso</button>
+      <button type="button" id="tab-presu" data-screen="presu">🧾 Presupuesto</button>
+      <button type="button" id="tab-historial" class="pro-only hidden" data-screen="historial">🔎 Patentes</button>
+      <button type="button" id="tab-caja" class="pro-only hidden" data-screen="caja">💰 Caja</button>
+      <button type="button" id="tab-sync" data-screen="sync">⚙️ Ajustes</button>
     </nav>
 
     <section class="stats" aria-label="Resumen del taller">
@@ -33,44 +165,50 @@
         <span>Ingresos Hoy</span>
       </div>
       <div class="stat">
-        <b id="totalEspera">0</b>
-        <span>En Espera</span>
-      </div>
-      <div class="stat">
-        <b id="totalReparacion">0</b>
-        <span>En Reparación</span>
+        <b id="totalActivos">0</b>
+        <span>En Taller</span>
       </div>
       <div class="stat">
         <b id="totalListo">0</b>
         <span>Listos</span>
       </div>
+      <div class="stat pro-only hidden">
+        <b id="totalMes">$0</b>
+        <span>Cobrado Mes</span>
+      </div>
     </section>
 
     <main class="main-content">
-      <!-- PANTALLA TALLER / TURNOS -->
-      <section id="pantalla-turnos" class="screen">
+      <!-- PANTALLA TALLER -->
+      <section id="pantalla-turnos" class="screen animate-in">
         <div class="toolbar">
           <div class="search-box">
-            <input id="buscador" type="search" placeholder="🔍 Buscar por cliente, auto o patente...">
+            <input id="buscador" type="search" placeholder="🔍 Buscar por cliente, vehículo o patente...">
           </div>
-          <div class="filter-pills" id="filtros-estado">
-            <button class="pill active" data-filter="Todos">Todos</button>
-            <button class="pill" data-filter="Espera">Espera</button>
-            <button class="pill" data-filter="Reparación">Reparación</button>
-            <button class="pill" data-filter="Listo">Listos</button>
+          <div class="toolbar-right">
+            <div class="filter-pills" id="filtros-estado">
+              <button type="button" class="pill active" data-filter="Todos">Todos</button>
+              <button type="button" class="pill" data-filter="Espera">Espera</button>
+              <button type="button" class="pill pro-only hidden" data-filter="Diagnóstico">Diagnóstico</button>
+              <button type="button" class="pill" data-filter="Reparación">Reparación</button>
+              <button type="button" class="pill" data-filter="Listo">Listos</button>
+              <button type="button" class="pill pro-only hidden" data-filter="Entregado">Entregados</button>
+            </div>
+            <button type="button" id="btn-toggle-kanban" class="btn-sec btn-sm pro-only hidden">📊 Vista Tablero</button>
           </div>
         </div>
 
         <div id="lista" class="cards-grid"></div>
+        <div id="kanban-board" class="kanban-board hidden"></div>
         <p id="vacio" class="empty-state hidden">
-          No hay autos que coincidan.<br>Cargá el primero desde "Nuevo Turno".
+          No hay vehículos que coincidan.<br>Cargá el primero desde <b>➕ Ingreso</b>.
         </p>
       </section>
 
       <!-- PANTALLA NUEVO / EDITAR TURNO -->
-      <section id="pantalla-nuevo" class="screen hidden">
+      <section id="pantalla-nuevo" class="screen hidden animate-in">
         <div class="panel">
-          <h2 id="form-titulo">➕ Nuevo Turno</h2>
+          <h2 id="form-titulo">➕ Nuevo Ingreso al Taller</h2>
           <input type="hidden" id="edit-id">
 
           <div class="form-grid">
@@ -79,11 +217,11 @@
               <input id="cliente" placeholder="Ej: Juan Pérez" autocomplete="off">
             </label>
             <label class="field">
-              <span>Teléfono / WhatsApp</span>
+              <span>Teléfono / WhatsApp del cliente</span>
               <input id="telefono" type="tel" placeholder="Ej: 2966 123456" autocomplete="off">
             </label>
             <label class="field">
-              <span>Vehículo *</span>
+              <span>Vehículo (Marca, Modelo, Año) *</span>
               <input id="auto" placeholder="Ej: VW Gol Trend 2015" autocomplete="off">
             </label>
             <label class="field">
@@ -95,13 +233,45 @@
               <input id="fecha" type="date">
             </label>
             <label class="field">
-              <span>Estado</span>
+              <span>Estado actual</span>
               <select id="estado">
                 <option value="Espera">En Espera</option>
+                <option value="Diagnóstico" class="pro-only">En Diagnóstico / Presupuesto</option>
                 <option value="Reparación">En Reparación</option>
                 <option value="Listo">Listo para Retirar</option>
+                <option value="Entregado" class="pro-only">Entregado / Cerrado</option>
               </select>
             </label>
+          </div>
+
+          <div class="pro-only hidden pro-section">
+            <h3>📋 Recepción Pro (Control y Caja)</h3>
+            <div class="form-grid">
+              <label class="field">
+                <span>Kilometraje actual</span>
+                <input id="km" type="number" min="0" placeholder="Ej: 124500">
+              </label>
+              <label class="field">
+                <span>Próximo service sugerido (km)</span>
+                <input id="proximo-km" type="number" min="0" placeholder="Ej: 134500">
+              </label>
+              <label class="field">
+                <span>Total estimado / Presupuesto ($)</span>
+                <input id="monto-total" type="number" min="0" step="100" placeholder="Ej: 85000">
+              </label>
+              <label class="field">
+                <span>Seña o monto cobrado ($)</span>
+                <input id="monto-pagado" type="number" min="0" step="100" placeholder="Ej: 30000">
+              </label>
+            </div>
+
+            <div class="checklist-row">
+              <span>Checklist rápido de ingreso:</span>
+              <label class="check-chip"><input type="checkbox" id="chk-luces"> 💡 Luces OK</label>
+              <label class="check-chip"><input type="checkbox" id="chk-cubiertas"> 🛞 Cubiertas OK</label>
+              <label class="check-chip"><input type="checkbox" id="chk-auxilio"> 🧰 Auxilio / Críquet</label>
+              <label class="check-chip"><input type="checkbox" id="chk-scanner"> 💻 Escaneo hecho</label>
+            </div>
           </div>
 
           <label class="field">
@@ -110,14 +280,14 @@
           </label>
 
           <div class="actions-row">
-            <button class="btn-main" id="btn-guardar">GUARDAR TURNO ✅</button>
-            <button class="btn-sec" id="btn-cancelar-turno">Cancelar</button>
+            <button type="button" class="btn-main" id="btn-guardar">GUARDAR TURNO ✅</button>
+            <button type="button" class="btn-sec" id="btn-cancelar-turno">Cancelar</button>
           </div>
         </div>
       </section>
 
       <!-- PANTALLA PRESUPUESTO -->
-      <section id="pantalla-presu" class="screen hidden">
+      <section id="pantalla-presu" class="screen hidden animate-in">
         <div class="panel">
           <h2>🧾 Presupuesto Rápido</h2>
           <div class="form-grid">
@@ -129,13 +299,32 @@
               <span>Vehículo / Patente</span>
               <input id="p-vehiculo" placeholder="Ej: Gol Trend • ABC 123">
             </label>
+            <label class="field pro-only hidden">
+              <span>WhatsApp del cliente (opcional)</span>
+              <input id="p-telefono" type="tel" placeholder="Ej: 2966 123456">
+            </label>
+            <label class="field pro-only hidden">
+              <span>Vincular a turno activo (para portal del cliente)</span>
+              <select id="p-turno-id">
+                <option value="">— Sin vincular —</option>
+              </select>
+            </label>
+          </div>
+
+          <!-- Servicios frecuentes Pro (Canned Jobs) -->
+          <div class="pro-only hidden canned-box">
+            <div class="canned-header">
+              <span>⚡ Servicios frecuentes (1 clic)</span>
+              <button type="button" id="btn-add-canned" class="btn-sec btn-sm">+ Guardar ítem nuevo en catálogo</button>
+            </div>
+            <div id="canned-chips" class="canned-chips"></div>
           </div>
 
           <div class="presu-add-row">
             <input id="p-detalle" placeholder="Trabajo o repuesto (ej: Cambio de pastillas)">
             <input id="p-cant" type="number" min="1" value="1" placeholder="Cant.">
             <input id="p-precio" type="number" min="0" step="100" placeholder="Precio unit. $">
-            <button class="btn-main" id="btn-agregar-presu">➕ Agregar</button>
+            <button type="button" class="btn-main" id="btn-agregar-presu">➕ Agregar</button>
           </div>
 
           <div id="listaPresu" class="presu-list"></div>
@@ -145,43 +334,112 @@
           </div>
 
           <div class="actions-row">
-            <button class="btn-wa" id="btn-wa-presu">📲 Enviar por WhatsApp</button>
-            <button class="btn-sec" id="btn-copiar-presu">📋 Copiar texto</button>
-            <button class="btn-danger" id="btn-limpiar-presu">🗑️ Limpiar</button>
+            <button type="button" class="btn-wa" id="btn-wa-presu">📲 Enviar por WhatsApp</button>
+            <button type="button" class="btn-sec" id="btn-copiar-presu">📋 Copiar texto</button>
+            <button type="button" class="btn-sec pro-only hidden" id="btn-imprimir-presu">🖨️ Imprimir / PDF</button>
+            <button type="button" class="btn-danger" id="btn-limpiar-presu">🗑️ Limpiar</button>
           </div>
         </div>
       </section>
 
-      <!-- PANTALLA SINCRONIZACIÓN Y RESPALDO -->
-      <section id="pantalla-sync" class="screen hidden">
+      <!-- PANTALLA HISTORIAL POR PATENTE (PRO) -->
+      <section id="pantalla-historial" class="screen hidden animate-in">
         <div class="panel">
+          <h2>🔎 Historial Clínico por Patente</h2>
+          <p class="hint">Buscá una patente para ver todas las visitas, kilometrajes, trabajos realizados y recordatorios de service.</p>
+          <input id="buscador-patente" type="search" placeholder="Escribí una patente (ej: AB 123 CD)...">
+          <div id="resultado-patentes" class="history-list"></div>
+        </div>
+      </section>
+
+      <!-- PANTALLA CAJA Y RENTABILIDAD (PRO) -->
+      <section id="pantalla-caja" class="screen hidden animate-in">
+        <div class="panel">
+          <h2>💰 Caja, Señas y Rentabilidad</h2>
+          <div class="caja-kpis">
+            <div class="caja-kpi"><span>Total Presupuestado</span><b id="caja-presupuestado">$0</b></div>
+            <div class="caja-kpi"><span>Total Cobrado / Señas</span><b id="caja-cobrado" class="txt-green">$0</b></div>
+            <div class="caja-kpi"><span>Saldo Pendiente por Cobrar</span><b id="caja-pendiente" class="txt-amber">$0</b></div>
+            <div class="caja-kpi"><span>Ticket Promedio</span><b id="caja-ticket">$0</b></div>
+          </div>
+          <h3 style="margin:16px 0 8px">Órdenes con saldo pendiente</h3>
+          <div id="lista-pendientes" class="history-list"></div>
+        </div>
+      </section>
+
+      <!-- PANTALLA AJUSTES, WHATSAPP, SUSCRIPCIÓN Y SYNC -->
+      <section id="pantalla-sync" class="screen hidden animate-in">
+        <div class="panel">
+          <h2>🏪 Datos del Taller y WhatsApp</h2>
+          <p class="hint">Configurá el nombre y el número de WhatsApp de tu taller para que tus clientes te escriban en 1 clic desde su link de seguimiento.</p>
+          <div class="form-grid">
+            <label class="field">
+              <span>Nombre visible del taller</span>
+              <input id="cfg-nombre-taller" placeholder="Brizuela Competición">
+            </label>
+            <label class="field">
+              <span>WhatsApp oficial del taller</span>
+              <input id="cfg-wa-taller" type="tel" placeholder="Ej: 2966 123456">
+            </label>
+          </div>
+          <button type="button" id="btn-guardar-taller-cfg" class="btn-main">Guardar datos del taller 💾</button>
+        </div>
+
+        <div class="panel" style="margin-top: 16px;">
+          <h2>💎 Suscripción Mensual Automática (Mercado Pago / Billetera)</h2>
+          <p class="hint">
+            Estado actual de la cuenta: <b id="sub-estado-texto">Prueba gratuita activa</b>.
+            Conectá tu link de suscripción automática de Mercado Pago (`preapproval_plan`) para cobrar cada mes de forma recurrente.
+          </p>
+          <div class="form-grid">
+            <label class="field">
+              <span>Plan activo</span>
+              <select id="cfg-plan">
+                <option value="simple">Plan Simple ($ ARS / mes)</option>
+                <option value="pro">Plan Pro ($ ARS / mes)</option>
+              </select>
+            </label>
+            <label class="field">
+              <span>Link de Suscripción Mercado Pago (preapproval_plan)</span>
+              <input id="cfg-mp-link" type="url" placeholder="https://www.mercadopago.com.ar/subscriptions/checkout?preapproval_plan_id=...">
+            </label>
+          </div>
+          <div class="actions-row">
+            <button type="button" id="btn-guardar-mp" class="btn-sec">Guardar enlace de cobro</button>
+            <button type="button" id="btn-pagar-mp" class="btn-main">💳 Pagar / Suscribirse con Mercado Pago</button>
+          </div>
+        </div>
+
+        <div class="panel" style="margin-top: 16px;">
           <h2>🔄 Sincronización en Tiempo Real (PC ↔ Celular)</h2>
           <p class="hint">
-            Para ver los cambios en vivo entre tu PC y el celular, conectá una base gratuita de
-            <b>Firebase Realtime Database</b> (solo pegás la URL de tu base y la misma clave en ambos dispositivos).
-            Mientras tanto, todo se guarda localmente en este navegador.
+            Conectado a tu nube en tiempo real de Firebase. Podés cambiar la sala si vendés este sistema a otro taller (cada taller usa su propia sala o cuenta).
           </p>
-
-          <label class="field">
-            <span>URL de Firebase Realtime Database</span>
-            <input id="fb-url" type="url" placeholder="https://tu-proyecto-default-rtdb.firebaseio.com">
-          </label>
-          <label class="field">
-            <span>Sala / Código del taller (debe ser igual en PC y celular)</span>
-            <input id="fb-sala" placeholder="brizuela-taller" value="brizuela-taller">
-          </label>
+          <div class="form-grid">
+            <label class="field">
+              <span>URL de Firebase Realtime Database</span>
+              <input id="fb-url" type="url" placeholder="https://tu-proyecto-default-rtdb.firebaseio.com">
+            </label>
+            <label class="field">
+              <span>Sala / ID del Taller</span>
+              <input id="fb-sala" placeholder="brizuela-rg-taller">
+            </label>
+            <label class="field">
+              <span>Firebase Web API Key (opcional, para login oficial en la nube)</span>
+              <input id="fb-apikey" type="password" placeholder="AIzaSy... (opcional)">
+            </label>
+          </div>
 
           <div class="actions-row">
-            <button class="btn-main" id="btn-conectar-sync">Conectar en tiempo real 🔗</button>
-            <button class="btn-sec" id="btn-desconectar-sync">Usar solo local</button>
+            <button type="button" id="btn-conectar-sync" class="btn-main">Conectar en tiempo real 🔗</button>
+            <button type="button" id="btn-desconectar-sync" class="btn-sec">Usar solo local</button>
           </div>
         </div>
 
         <div class="panel" style="margin-top: 16px;">
           <h2>💾 Copias de Seguridad</h2>
-          <p class="hint">Exportá todos tus turnos y presupuestos a un archivo o restaurá una copia previa.</p>
           <div class="actions-row">
-            <button class="btn-sec" id="btn-exportar">⬇️ Exportar respaldo (.json)</button>
+            <button type="button" id="btn-exportar" class="btn-sec">⬇️ Exportar respaldo (.json)</button>
             <label class="btn-sec file-btn">
               ⬆️ Importar respaldo (.json)
               <input id="input-importar" type="file" accept=".json,application/json" hidden>
@@ -190,7 +448,57 @@
         </div>
       </section>
     </main>
+
+    <!-- BOTÓN AL FINAL DE LA VENTANA PRINCIPAL PARA ALTERNAR SIMPLE ↔ PRO -->
+    <footer class="mode-footer">
+      <div class="mode-footer-card">
+        <div class="mode-footer-info">
+          <strong id="footer-mode-title">Estás usando la Versión Simple</strong>
+          <small id="footer-mode-desc">Vista rápida para cargar turnos, cambiar estados y enviar WhatsApp sin distracciones.</small>
+        </div>
+        <button type="button" id="btn-toggle-version" class="btn-switch-pro">
+          ⚡ Cambiar a Versión Pro
+        </button>
+      </div>
+    </footer>
   </div>
+
+  <!-- MODAL DE SUSCRIPCIÓN / PLANES -->
+  <dialog id="modal-suscripcion" class="modal-dialog">
+    <div class="modal-box">
+      <div class="modal-head">
+        <h3>💎 Planes y Suscripción Mensual</h3>
+        <button type="button" id="btn-close-sub" class="icon-btn" aria-label="Cerrar">✕</button>
+      </div>
+      <p class="hint">Elegí el plan para tu taller. El débito mensual se realiza automáticamente con tu billetera virtual o tarjeta mediante Mercado Pago.</p>
+
+      <div class="plans-grid">
+        <div class="plan-card">
+          <span class="plan-tag">SIMPLE</span>
+          <h4>Taller Simple</h4>
+          <p class="plan-price">Ideal para arrancar</p>
+          <ul>
+            <li>✅ Turnos en tiempo real PC y Celular</li>
+            <li>✅ Presupuesto rápido por WhatsApp</li>
+            <li>✅ Acceso con usuario y contraseña</li>
+          </ul>
+          <button type="button" class="btn-sec" data-select-plan="simple">Elegir Simple</button>
+        </div>
+        <div class="plan-card featured">
+          <span class="plan-tag pro">PRO RECOMENDADO</span>
+          <h4>Taller Pro Rentable</h4>
+          <p class="plan-price">Máximo control y ventas</p>
+          <ul>
+            <li>✅ Todo lo de Simple + Tablero Kanban</li>
+            <li>✅ Historial clínico por patente y km</li>
+            <li>✅ Caja, señas y saldo pendiente</li>
+            <li>✅ Link en vivo para el cliente + aprobación WhatsApp</li>
+          </ul>
+          <button type="button" class="btn-main" data-select-plan="pro">Activar Pro con Mercado Pago 💳</button>
+        </div>
+      </div>
+    </div>
+  </dialog>
 
   <div id="toast" class="toast hidden" role="status" aria-live="polite"></div>
 
