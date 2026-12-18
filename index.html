@@ -1,0 +1,199 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <meta name="theme-color" content="#0f0f0f">
+  <title>Brizuela Competición - Taller</title>
+  <link rel="stylesheet" href="styles.css">
+</head>
+<body>
+  <div class="app-shell">
+    <header class="topbar">
+      <div class="brand">
+        <h1>🏁 BRIZUELA COMPETICIÓN</h1>
+        <p>Río Gallegos • Gestión de Taller</p>
+      </div>
+      <div class="sync-pill" id="sync-status" title="Estado de sincronización">
+        <span class="dot" id="sync-dot"></span>
+        <span id="sync-label">Modo Local</span>
+      </div>
+    </header>
+
+    <nav class="nav-tabs" aria-label="Navegación principal">
+      <button id="tab-turnos" class="active" data-screen="turnos">🚗 Taller</button>
+      <button id="tab-nuevo" data-screen="nuevo">➕ Nuevo Turno</button>
+      <button id="tab-presu" data-screen="presu">🧾 Presupuesto</button>
+      <button id="tab-sync" data-screen="sync">🔄 Sync / Datos</button>
+    </nav>
+
+    <section class="stats" aria-label="Resumen del taller">
+      <div class="stat">
+        <b id="totalHoy">0</b>
+        <span>Ingresos Hoy</span>
+      </div>
+      <div class="stat">
+        <b id="totalEspera">0</b>
+        <span>En Espera</span>
+      </div>
+      <div class="stat">
+        <b id="totalReparacion">0</b>
+        <span>En Reparación</span>
+      </div>
+      <div class="stat">
+        <b id="totalListo">0</b>
+        <span>Listos</span>
+      </div>
+    </section>
+
+    <main class="main-content">
+      <!-- PANTALLA TALLER / TURNOS -->
+      <section id="pantalla-turnos" class="screen">
+        <div class="toolbar">
+          <div class="search-box">
+            <input id="buscador" type="search" placeholder="🔍 Buscar por cliente, auto o patente...">
+          </div>
+          <div class="filter-pills" id="filtros-estado">
+            <button class="pill active" data-filter="Todos">Todos</button>
+            <button class="pill" data-filter="Espera">Espera</button>
+            <button class="pill" data-filter="Reparación">Reparación</button>
+            <button class="pill" data-filter="Listo">Listos</button>
+          </div>
+        </div>
+
+        <div id="lista" class="cards-grid"></div>
+        <p id="vacio" class="empty-state hidden">
+          No hay autos que coincidan.<br>Cargá el primero desde "Nuevo Turno".
+        </p>
+      </section>
+
+      <!-- PANTALLA NUEVO / EDITAR TURNO -->
+      <section id="pantalla-nuevo" class="screen hidden">
+        <div class="panel">
+          <h2 id="form-titulo">➕ Nuevo Turno</h2>
+          <input type="hidden" id="edit-id">
+
+          <div class="form-grid">
+            <label class="field">
+              <span>Nombre del cliente *</span>
+              <input id="cliente" placeholder="Ej: Juan Pérez" autocomplete="off">
+            </label>
+            <label class="field">
+              <span>Teléfono / WhatsApp</span>
+              <input id="telefono" type="tel" placeholder="Ej: 2966 123456" autocomplete="off">
+            </label>
+            <label class="field">
+              <span>Vehículo *</span>
+              <input id="auto" placeholder="Ej: VW Gol Trend 2015" autocomplete="off">
+            </label>
+            <label class="field">
+              <span>Patente *</span>
+              <input id="patente" placeholder="Ej: AB 123 CD" autocomplete="off">
+            </label>
+            <label class="field">
+              <span>Fecha de ingreso</span>
+              <input id="fecha" type="date">
+            </label>
+            <label class="field">
+              <span>Estado</span>
+              <select id="estado">
+                <option value="Espera">En Espera</option>
+                <option value="Reparación">En Reparación</option>
+                <option value="Listo">Listo para Retirar</option>
+              </select>
+            </label>
+          </div>
+
+          <label class="field">
+            <span>Problema / Trabajo a realizar</span>
+            <textarea id="problema" rows="3" placeholder="Ej: Hace ruido al frenar, service completo, cambio de distribución..."></textarea>
+          </label>
+
+          <div class="actions-row">
+            <button class="btn-main" id="btn-guardar">GUARDAR TURNO ✅</button>
+            <button class="btn-sec" id="btn-cancelar-turno">Cancelar</button>
+          </div>
+        </div>
+      </section>
+
+      <!-- PANTALLA PRESUPUESTO -->
+      <section id="pantalla-presu" class="screen hidden">
+        <div class="panel">
+          <h2>🧾 Presupuesto Rápido</h2>
+          <div class="form-grid">
+            <label class="field">
+              <span>Cliente</span>
+              <input id="p-cliente" placeholder="Nombre del cliente">
+            </label>
+            <label class="field">
+              <span>Vehículo / Patente</span>
+              <input id="p-vehiculo" placeholder="Ej: Gol Trend • ABC 123">
+            </label>
+          </div>
+
+          <div class="presu-add-row">
+            <input id="p-detalle" placeholder="Trabajo o repuesto (ej: Cambio de pastillas)">
+            <input id="p-cant" type="number" min="1" value="1" placeholder="Cant.">
+            <input id="p-precio" type="number" min="0" step="100" placeholder="Precio unit. $">
+            <button class="btn-main" id="btn-agregar-presu">➕ Agregar</button>
+          </div>
+
+          <div id="listaPresu" class="presu-list"></div>
+          <div class="presu-total-bar">
+            <span>Total estimado</span>
+            <b id="totalPresu">$0</b>
+          </div>
+
+          <div class="actions-row">
+            <button class="btn-wa" id="btn-wa-presu">📲 Enviar por WhatsApp</button>
+            <button class="btn-sec" id="btn-copiar-presu">📋 Copiar texto</button>
+            <button class="btn-danger" id="btn-limpiar-presu">🗑️ Limpiar</button>
+          </div>
+        </div>
+      </section>
+
+      <!-- PANTALLA SINCRONIZACIÓN Y RESPALDO -->
+      <section id="pantalla-sync" class="screen hidden">
+        <div class="panel">
+          <h2>🔄 Sincronización en Tiempo Real (PC ↔ Celular)</h2>
+          <p class="hint">
+            Para ver los cambios en vivo entre tu PC y el celular, conectá una base gratuita de
+            <b>Firebase Realtime Database</b> (solo pegás la URL de tu base y la misma clave en ambos dispositivos).
+            Mientras tanto, todo se guarda localmente en este navegador.
+          </p>
+
+          <label class="field">
+            <span>URL de Firebase Realtime Database</span>
+            <input id="fb-url" type="url" placeholder="https://tu-proyecto-default-rtdb.firebaseio.com">
+          </label>
+          <label class="field">
+            <span>Sala / Código del taller (debe ser igual en PC y celular)</span>
+            <input id="fb-sala" placeholder="brizuela-taller" value="brizuela-taller">
+          </label>
+
+          <div class="actions-row">
+            <button class="btn-main" id="btn-conectar-sync">Conectar en tiempo real 🔗</button>
+            <button class="btn-sec" id="btn-desconectar-sync">Usar solo local</button>
+          </div>
+        </div>
+
+        <div class="panel" style="margin-top: 16px;">
+          <h2>💾 Copias de Seguridad</h2>
+          <p class="hint">Exportá todos tus turnos y presupuestos a un archivo o restaurá una copia previa.</p>
+          <div class="actions-row">
+            <button class="btn-sec" id="btn-exportar">⬇️ Exportar respaldo (.json)</button>
+            <label class="btn-sec file-btn">
+              ⬆️ Importar respaldo (.json)
+              <input id="input-importar" type="file" accept=".json,application/json" hidden>
+            </label>
+          </div>
+        </div>
+      </section>
+    </main>
+  </div>
+
+  <div id="toast" class="toast hidden" role="status" aria-live="polite"></div>
+
+  <script defer src="app.js"></script>
+</body>
+</html>
