@@ -4,6 +4,10 @@
   const STORAGE_KEY = 'brizuela_taller_v2';
   const LEGACY_KEY = 'brizuela';
   const SYNC_KEY = 'brizuela_sync_config_v1';
+  const DEFAULT_SYNC_CONFIG = {
+    url: 'https://apptalleres-6ed6e-default-rtdb.firebaseio.com',
+    sala: 'brizuela-rg-taller',
+  };
 
   const ESTADOS = {
     Espera: { label: 'EN ESPERA', cardClass: 'espera', badgeClass: 'b-espera' },
@@ -107,9 +111,15 @@
   function cargarSyncConfig() {
     try {
       const raw = localStorage.getItem(SYNC_KEY);
-      return raw ? JSON.parse(raw) : { url: '', sala: 'brizuela-taller' };
+      if (!raw) return { ...DEFAULT_SYNC_CONFIG };
+      const parsed = JSON.parse(raw);
+      if (parsed?.manualLocal) return { url: '', sala: parsed.sala || DEFAULT_SYNC_CONFIG.sala, manualLocal: true };
+      return {
+        url: parsed?.url || DEFAULT_SYNC_CONFIG.url,
+        sala: parsed?.sala || DEFAULT_SYNC_CONFIG.sala,
+      };
     } catch {
-      return { url: '', sala: 'brizuela-taller' };
+      return { ...DEFAULT_SYNC_CONFIG };
     }
   }
 
@@ -429,7 +439,7 @@
   function obtenerEndpointFirebase() {
     if (!syncConfig.url) return '';
     const base = syncConfig.url.trim().replace(/\/+$/, '');
-    const sala = encodeURIComponent((syncConfig.sala || 'brizuela-taller').trim() || 'brizuela-taller');
+    const sala = encodeURIComponent((syncConfig.sala || DEFAULT_SYNC_CONFIG.sala).trim() || DEFAULT_SYNC_CONFIG.sala);
     return `${base}/talleres/${sala}.json`;
   }
 
@@ -520,7 +530,7 @@
       eventSource = null;
     }
     if (!silencioso) {
-      syncConfig = { url: '', sala: syncConfig.sala || 'brizuela-taller' };
+      syncConfig = { url: '', sala: syncConfig.sala || DEFAULT_SYNC_CONFIG.sala, manualLocal: true };
       localStorage.setItem(SYNC_KEY, JSON.stringify(syncConfig));
       document.getElementById('fb-url').value = '';
       actualizarEstadoSyncUI('', 'Modo Local');
@@ -620,16 +630,16 @@
     });
 
     document.getElementById('fb-url').value = syncConfig.url || '';
-    document.getElementById('fb-sala').value = syncConfig.sala || 'brizuela-taller';
+    document.getElementById('fb-sala').value = syncConfig.sala || DEFAULT_SYNC_CONFIG.sala;
 
     document.getElementById('btn-conectar-sync').addEventListener('click', () => {
       const url = document.getElementById('fb-url').value.trim();
-      const sala = document.getElementById('fb-sala').value.trim() || 'brizuela-taller';
+      const sala = document.getElementById('fb-sala').value.trim() || DEFAULT_SYNC_CONFIG.sala;
       if (!url || !url.startsWith('https://')) {
         mostrarToast('Ingresá una URL válida de Firebase (https://...)');
         return;
       }
-      syncConfig = { url, sala };
+      syncConfig = { url, sala, manualLocal: false };
       localStorage.setItem(SYNC_KEY, JSON.stringify(syncConfig));
       conectarTiempoReal();
       mostrarToast('Conectando en tiempo real...');
