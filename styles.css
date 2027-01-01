@@ -267,6 +267,30 @@ body {
   font-size: 13px;
 }
 
+.portal-stage-banner {
+  background: linear-gradient(135deg, rgba(245, 183, 0, 0.14), rgba(56, 189, 248, 0.08));
+  border: 1px solid rgba(245, 183, 0, 0.38);
+  border-radius: 14px;
+  padding: 12px 14px;
+  text-align: center;
+  margin-bottom: 14px;
+}
+
+.portal-stage-banner small {
+  display: block;
+  font-size: 10px;
+  font-weight: 800;
+  letter-spacing: 0.9px;
+  color: var(--muted);
+}
+
+.portal-stage-banner strong {
+  display: block;
+  font-size: 20px;
+  color: var(--accent);
+  margin-top: 2px;
+}
+
 .progress-steps {
   display: grid;
   grid-template-columns: repeat(4, 1fr);
@@ -469,39 +493,81 @@ body {
 .dot.connecting { background: var(--accent); }
 .dot.error { background: var(--danger); }
 
-/* Navigation */
+/* Navigation estilo Billetera Virtual (Mercado Pago) */
 .nav-tabs {
   position: fixed;
   bottom: 0;
   left: 0;
   right: 0;
   z-index: 50;
-  background: rgba(19, 23, 29, 0.94);
-  backdrop-filter: blur(12px);
+  background: rgba(16, 20, 26, 0.96);
+  backdrop-filter: blur(14px);
   border-top: 1px solid var(--border-strong);
   display: flex;
-  padding: 8px;
-  gap: 4px;
-  overflow-x: auto;
+  align-items: flex-end;
+  justify-content: space-around;
+  padding: 6px 6px calc(8px + env(safe-area-inset-bottom, 0px));
+  gap: 2px;
 }
 
 .nav-tabs button {
   flex: 1;
-  min-width: 68px;
+  min-width: 0;
   background: transparent;
   color: var(--muted);
   border: none;
-  border-radius: 10px;
-  padding: 10px 6px;
+  border-radius: 12px;
+  padding: 6px 2px;
   font-size: 11px;
   font-weight: 700;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 3px;
   white-space: nowrap;
-  transition: background 0.18s var(--ease), color 0.18s var(--ease);
+  transition: color 0.18s var(--ease), transform 0.18s var(--ease), background 0.18s var(--ease);
 }
 
 .nav-tabs button.active {
-  background: var(--accent-soft);
   color: var(--accent);
+  background: rgba(245, 183, 0, 0.08);
+}
+
+.nav-tabs .nav-cta {
+  padding-top: 0;
+}
+
+.nav-cta-circle {
+  width: 44px;
+  height: 44px;
+  margin-top: -18px;
+  border-radius: 16px;
+  background: linear-gradient(135deg, #f5b700, #ff8800);
+  color: #0b0d10;
+  display: grid;
+  place-items: center;
+  box-shadow: 0 6px 18px rgba(245, 183, 0, 0.38);
+  transition: transform 0.18s var(--ease);
+}
+
+.nav-tabs .nav-cta.active .nav-cta-circle,
+.nav-tabs .nav-cta:active .nav-cta-circle {
+  transform: scale(0.95);
+}
+
+.desktop-nav-only {
+  display: none !important;
+}
+
+.hide-xs {
+  display: none;
+}
+
+@media (min-width: 480px) {
+  .hide-xs {
+    display: inline;
+  }
 }
 
 /* Stats */
@@ -629,9 +695,9 @@ body {
   border-color: var(--border-strong);
 }
 
-.card.espera { border-left-color: var(--espera); }
-.card.diagnostico { border-left-color: var(--diagnostico); }
-.card.reparacion { border-left-color: var(--reparacion); }
+.card.diagnostico { border-left-color: var(--espera); }
+.card.revision { border-left-color: var(--diagnostico); }
+.card.arreglo { border-left-color: var(--reparacion); }
 .card.listo { border-left-color: var(--listo); }
 .card.entregado { border-left-color: var(--entregado); opacity: 0.82; }
 
@@ -701,9 +767,9 @@ body {
   font-weight: 800;
 }
 
-.b-espera { background: var(--espera); color: #000; }
-.b-diagnostico { background: var(--diagnostico); color: #082f49; }
-.b-reparacion { background: var(--reparacion); color: #431407; }
+.b-diagnostico { background: var(--espera); color: #000; }
+.b-revision { background: var(--diagnostico); color: #082f49; }
+.b-arreglo { background: var(--reparacion); color: #431407; }
 .b-listo { background: var(--listo); color: #052e16; }
 .b-entregado { background: var(--entregado); color: #fff; }
 
@@ -850,9 +916,9 @@ button:active,
 .btn-sec { background: #262e3b; color: #f8fafc; }
 .btn-wa { background: var(--wa); color: #052e16; }
 .btn-danger { background: rgba(239, 68, 68, 0.16); color: #fca5a5; border: 1px solid rgba(239, 68, 68, 0.25); }
-.btn-espera { background: var(--espera); color: #000; }
-.btn-diag { background: var(--diagnostico); color: #082f49; }
-.btn-rep { background: var(--reparacion); color: #431407; }
+.btn-diag { background: var(--espera); color: #000; }
+.btn-rev { background: var(--diagnostico); color: #082f49; }
+.btn-arr { background: var(--reparacion); color: #431407; }
 .btn-listo { background: var(--listo); color: #052e16; }
 
 .actions-row {
@@ -1181,18 +1247,32 @@ button:active,
 
 .toast {
   position: fixed;
-  bottom: 84px;
+  bottom: 86px;
   left: 50%;
   transform: translateX(-50%);
   background: #1b212a;
   color: #fff;
   border: 1px solid var(--accent);
-  padding: 10px 16px;
-  border-radius: 10px;
+  padding: 10px 14px;
+  border-radius: 12px;
   font-size: 13px;
   font-weight: 600;
   z-index: 120;
   box-shadow: 0 10px 28px rgba(0, 0, 0, 0.55);
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  max-width: calc(100vw - 24px);
+}
+
+.toast-action {
+  background: var(--wa);
+  color: #052e16;
+  padding: 6px 10px;
+  font-size: 12px;
+  font-weight: 800;
+  border-radius: 8px;
+  white-space: nowrap;
 }
 
 .hidden {
@@ -1212,11 +1292,32 @@ button:active,
     border-radius: 14px;
     margin-bottom: 16px;
     padding: 6px;
+    align-items: center;
+    gap: 6px;
   }
 
   .nav-tabs button {
+    flex-direction: row;
     font-size: 13px;
     padding: 10px 14px;
+    gap: 8px;
+  }
+
+  .nav-tabs .nav-cta {
+    padding-top: 10px;
+  }
+
+  .nav-cta-circle {
+    width: auto;
+    height: auto;
+    margin-top: 0;
+    background: transparent;
+    color: inherit;
+    box-shadow: none;
+  }
+
+  .desktop-nav-only {
+    display: flex !important;
   }
 
   .stats {

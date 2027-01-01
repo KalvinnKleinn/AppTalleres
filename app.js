@@ -23,12 +23,20 @@
   ];
 
   const ESTADOS = {
-    Espera: { label: 'EN ESPERA', cardClass: 'espera', badgeClass: 'b-espera', btnClass: 'btn-espera' },
     'Diagnóstico': { label: 'DIAGNÓSTICO', cardClass: 'diagnostico', badgeClass: 'b-diagnostico', btnClass: 'btn-diag' },
-    'Reparación': { label: 'EN REPARACIÓN', cardClass: 'reparacion', badgeClass: 'b-reparacion', btnClass: 'btn-rep' },
-    Listo: { label: 'LISTO', cardClass: 'listo', badgeClass: 'b-listo', btnClass: 'btn-listo' },
+    'En Revisión': { label: 'EN REVISIÓN', cardClass: 'revision', badgeClass: 'b-revision', btnClass: 'btn-rev' },
+    'En Arreglo': { label: 'EN ARREGLO', cardClass: 'arreglo', badgeClass: 'b-arreglo', btnClass: 'btn-arr' },
+    'Listo para Retirar': { label: 'LISTO PARA RETIRAR', cardClass: 'listo', badgeClass: 'b-listo', btnClass: 'btn-listo' },
     Entregado: { label: 'ENTREGADO', cardClass: 'entregado', badgeClass: 'b-entregado', btnClass: 'btn-sec' },
   };
+
+  function normalizarEstadoEtapa(val) {
+    if (ESTADOS[val]) return val;
+    if (val === 'Espera') return 'Diagnóstico';
+    if (val === 'Reparación') return 'En Arreglo';
+    if (val === 'Listo') return 'Listo para Retirar';
+    return 'Diagnóstico';
+  }
 
   let syncConfig = cargarSyncConfig();
   let currentSession = cargarSesion();
@@ -89,12 +97,25 @@
     return btoa(`${salt}:${password}`);
   }
 
-  function mostrarToast(mensaje) {
+  function mostrarToast(mensaje, actionOpts = null) {
     const el = document.getElementById('toast');
-    el.textContent = mensaje;
+    const msgEl = document.getElementById('toast-msg');
+    const actEl = document.getElementById('toast-action');
+    msgEl.textContent = mensaje;
+    if (actionOpts?.label && actionOpts?.onClick) {
+      actEl.textContent = actionOpts.label;
+      actEl.onclick = () => {
+        el.classList.add('hidden');
+        actionOpts.onClick();
+      };
+      actEl.classList.remove('hidden');
+    } else {
+      actEl.classList.add('hidden');
+      actEl.onclick = null;
+    }
     el.classList.remove('hidden');
     clearTimeout(toastTimer);
-    toastTimer = setTimeout(() => el.classList.add('hidden'), 3000);
+    toastTimer = setTimeout(() => el.classList.add('hidden'), actionOpts ? 5200 : 3000);
   }
 
   function crearElemento(tag, opts = {}, children = []) {
@@ -121,7 +142,7 @@
       patente: String(t.patente || '').trim().toUpperCase(),
       fecha: String(t.fecha || ''),
       problema: String(t.problema || '').trim(),
-      estado: ESTADOS[t.estado] ? t.estado : 'Espera',
+      estado: normalizarEstadoEtapa(t.estado),
       km: Number(t.km) || 0,
       proximoKm: Number(t.proximoKm) || 0,
       montoTotal: Math.max(0, Number(t.montoTotal) || 0),
@@ -298,13 +319,8 @@
       cliente: turno.cliente,
       auto: turno.auto,
       patente: turno.patente,
-      estado: turno.estado,
+      estado: normalizarEstadoEtapa(turno.estado),
       problema: turno.problema,
-      km: turno.km || 0,
-      checklist: turno.checklist || {},
-      montoTotal: turno.montoTotal || 0,
-      montoPagado: turno.montoPagado || 0,
-      presupuestoItems: Array.isArray(turno.presupuestoItems) ? turno.presupuestoItems : [],
       updatedAt: Date.now(),
     };
     try {
@@ -609,7 +625,7 @@
       document.getElementById(id).checked = false;
     });
     document.getElementById('fecha').value = fechaHoyLocal();
-    document.getElementById('estado').value = 'Espera';
+    document.getElementById('estado').value = 'Diagnóstico';
   }
 
   function editarTurno(id) {
@@ -693,7 +709,11 @@
     persistirYSincronizar();
     sincronizarSeguimientoPublico(turno);
     renderTodo();
-    mostrarToast(`Estado: ${nuevoEstado}`);
+    const tieneTel = Boolean(normalizarTelefonoWA(turno.telefono));
+    mostrarToast(
+      `Etapa: ${nuevoEstado}`,
+      tieneTel ? { label: '📲 Avisar por WhatsApp', onClick: () => avisarClienteWhatsApp(turno) } : null
+    );
   }
 
   function borrarTurno(id) {
@@ -714,20 +734,17 @@
     }
     sincronizarSeguimientoPublico(turno);
     const nombreTaller = state.config.nombreTaller || 'Brizuela Competición';
-    const linkSeguimiento = esModoPro() ? `\n\nSeguí el estado en vivo acá:\n${construirLinkSeguimiento(turno.id)}` : '';
-    const saldo = Math.max(0, (turno.montoTotal || 0) - (turno.montoPagado || 0));
-    const infoSaldo = esModoPro() && turno.estado === 'Listo' && saldo > 0
-      ? `\nSaldo pendiente: ${formatearMoneda(saldo)}.`
-      : '';
+    const linkSeguimiento = `\n\nSeguí el estado real de tu vehículo acá:\n${construirLinkSeguimiento(turno.id)}`;
+    const etapa = normalizarEstadoEtapa(turno.estado);
 
     const mensajes = {
-      Espera: `Hola ${turno.cliente}, te escribimos de *${nombreTaller}*. Registramos tu *${turno.auto}* (${turno.patente}) en espera.${linkSeguimiento}`,
-      'Diagnóstico': `Hola ${turno.cliente}, desde *${nombreTaller}* estamos revisando tu *${turno.auto}* (${turno.patente}) para armar el presupuesto.${linkSeguimiento}`,
-      'Reparación': `Hola ${turno.cliente}, ya estamos trabajando en tu *${turno.auto}* (${turno.patente}) en *${nombreTaller}*.${linkSeguimiento}`,
-      Listo: `Hola ${turno.cliente}, ¡buenas noticias de *${nombreTaller}*! Tu *${turno.auto}* (${turno.patente}) ya está *listo para retirar*.${infoSaldo}${linkSeguimiento}`,
+      'Diagnóstico': `Hola ${turno.cliente}, te escribimos de *${nombreTaller}*. Recibimos tu *${turno.auto}* (${turno.patente}) y ya está en etapa de *Diagnóstico*.${linkSeguimiento}`,
+      'En Revisión': `Hola ${turno.cliente}, desde *${nombreTaller}* te avisamos que tu *${turno.auto}* (${turno.patente}) pasó a etapa *En Revisión*.${linkSeguimiento}`,
+      'En Arreglo': `Hola ${turno.cliente}, tu *${turno.auto}* (${turno.patente}) ya se encuentra *En Arreglo* en *${nombreTaller}*.${linkSeguimiento}`,
+      'Listo para Retirar': `Hola ${turno.cliente}, ¡buenas noticias de *${nombreTaller}*! Tu *${turno.auto}* (${turno.patente}) ya está *Listo para Retirar*.${linkSeguimiento}`,
       Entregado: `Hola ${turno.cliente}, gracias por confiar en *${nombreTaller}* con tu *${turno.auto}* (${turno.patente}). ¡Cualquier consulta escribinos acá!`,
     };
-    window.open(`https://wa.me/${tel}?text=${encodeURIComponent(mensajes[turno.estado] || mensajes.Espera)}`, '_blank', 'noopener');
+    window.open(`https://wa.me/${tel}?text=${encodeURIComponent(mensajes[etapa] || mensajes['Diagnóstico'])}`, '_blank', 'noopener');
   }
 
   function abrirPresupuestoDeTurno(turno) {
@@ -743,7 +760,7 @@
   }
 
   function crearTarjetaTurno(d, compacta = false) {
-    const cfg = ESTADOS[d.estado] || ESTADOS.Espera;
+    const cfg = ESTADOS[d.estado] || ESTADOS['Diagnóstico'];
     const pro = esModoPro();
     const saldo = Math.max(0, (d.montoTotal || 0) - (d.montoPagado || 0));
     const chk = d.checklist || {};
@@ -760,22 +777,17 @@
         ])
       : null;
 
-    const estadosRapidos = pro && !compacta
-      ? [
-          { key: 'Espera', label: 'Espera', cls: 'btn-espera' },
-          { key: 'Diagnóstico', label: 'Revisar', cls: 'btn-diag' },
-          { key: 'Reparación', label: 'Taller', cls: 'btn-rep' },
-          { key: 'Listo', label: 'Listo ✅', cls: 'btn-listo' },
-        ]
-      : [
-          { key: 'Espera', label: 'Espera', cls: 'btn-espera' },
-          { key: 'Reparación', label: 'Reparación', cls: 'btn-rep' },
-          { key: 'Listo', label: 'Listo ✅', cls: 'btn-listo' },
-        ];
+    const estadosRapidos = [
+      { key: 'Diagnóstico', label: 'Diagnóstico', cls: 'btn-diag' },
+      { key: 'En Revisión', label: 'Revisión', cls: 'btn-rev' },
+      { key: 'En Arreglo', label: 'En Arreglo', cls: 'btn-arr' },
+      { key: 'Listo para Retirar', label: 'Listo ✅', cls: 'btn-listo' },
+    ];
 
+    const cols = compacta ? 2 : 4;
     const actionsGrid = crearElemento(
       'div',
-      { className: 'card-actions', attrs: { style: `grid-template-columns: repeat(${estadosRapidos.length}, 1fr)` } },
+      { className: 'card-actions', attrs: { style: `grid-template-columns: repeat(${cols}, 1fr)` } },
       estadosRapidos.map((st) => crearElemento('button', {
         className: `btn-sm ${st.cls}`,
         text: st.label,
@@ -791,28 +803,28 @@
         attrs: { type: 'button' },
         onClick: () => avisarClienteWhatsApp(d),
       }),
+      crearElemento('button', {
+        className: 'btn-sm btn-sec',
+        text: '🔗 Link',
+        attrs: { type: 'button', title: 'Copiar enlace de seguimiento para el cliente' },
+        onClick: async () => {
+          await sincronizarSeguimientoPublico(d);
+          const link = construirLinkSeguimiento(d.id);
+          try {
+            await navigator.clipboard.writeText(link);
+            mostrarToast('Enlace de seguimiento copiado');
+          } catch {
+            window.open(link, '_blank', 'noopener');
+          }
+        },
+      }),
       pro ? crearElemento('button', {
         className: 'btn-sm btn-sec',
         text: '🧾 Presu',
         attrs: { type: 'button', title: 'Armar presupuesto para este auto' },
         onClick: () => abrirPresupuestoDeTurno(d),
       }) : null,
-      pro ? crearElemento('button', {
-        className: 'btn-sm btn-sec',
-        text: '🔗 Link',
-        attrs: { type: 'button', title: 'Copiar link en vivo para el cliente' },
-        onClick: async () => {
-          await sincronizarSeguimientoPublico(d);
-          const link = construirLinkSeguimiento(d.id);
-          try {
-            await navigator.clipboard.writeText(link);
-            mostrarToast('Link de seguimiento copiado');
-          } catch {
-            window.open(link, '_blank', 'noopener');
-          }
-        },
-      }) : null,
-      pro && d.estado === 'Listo' ? crearElemento('button', {
+      pro && d.estado === 'Listo para Retirar' ? crearElemento('button', {
         className: 'btn-sm btn-sec',
         text: '📦 Entregar',
         attrs: { type: 'button', title: 'Marcar como entregado' },
@@ -862,8 +874,8 @@
     const hoy = fechaHoyLocal();
     const mesActual = hoy.slice(0, 7);
     document.getElementById('totalHoy').textContent = state.turnos.filter((d) => d.fecha === hoy).length;
-    document.getElementById('totalActivos').textContent = state.turnos.filter((d) => d.estado !== 'Listo' && d.estado !== 'Entregado').length;
-    document.getElementById('totalListo').textContent = state.turnos.filter((d) => d.estado === 'Listo').length;
+    document.getElementById('totalActivos').textContent = state.turnos.filter((d) => d.estado !== 'Listo para Retirar' && d.estado !== 'Entregado').length;
+    document.getElementById('totalListo').textContent = state.turnos.filter((d) => d.estado === 'Listo para Retirar').length;
 
     const cobradoMes = state.turnos
       .filter((d) => (d.fecha || '').startsWith(mesActual))
@@ -892,7 +904,7 @@
     if (esModoPro() && vistaKanban) {
       lista.classList.add('hidden');
       kanban.classList.remove('hidden');
-      ['Espera', 'Diagnóstico', 'Reparación', 'Listo'].forEach((est) => {
+      ['Diagnóstico', 'En Revisión', 'En Arreglo', 'Listo para Retirar'].forEach((est) => {
         const items = filtrados.filter((d) => d.estado === est);
         const col = crearElemento('div', { className: 'kanban-col' }, [
           crearElemento('div', { className: 'kanban-col-head' }, [
@@ -1302,70 +1314,31 @@
       document.getElementById('portal-auto').textContent = data.auto || 'Vehículo';
       document.getElementById('portal-cliente').textContent = `Cliente: ${data.cliente || '-'}`;
       document.getElementById('portal-patente').textContent = data.patente || '---';
-      document.getElementById('portal-problema').textContent = data.problema || 'Revisión general en curso.';
-      document.getElementById('portal-km').textContent = data.km ? `Kilometraje registrado: ${Number(data.km).toLocaleString('es-AR')} km` : '';
 
-      const chkBox = document.getElementById('portal-checklist');
-      const labelsChk = [
-        ['luces', '💡 Luces OK'],
-        ['cubiertas', '🛞 Cubiertas OK'],
-        ['auxilio', '🧰 Auxilio'],
-        ['scanner', '💻 Escaneo'],
-      ];
-      chkBox.innerHTML = '';
-      labelsChk.forEach(([k, txt]) => {
-        if (data.checklist?.[k]) chkBox.appendChild(crearElemento('span', { className: 'mini-tag', text: txt }));
-      });
-      chkBox.classList.toggle('hidden', chkBox.children.length === 0);
+      const etapa = normalizarEstadoEtapa(data.estado);
+      document.getElementById('portal-estado-actual').textContent = data.estado === 'Entregado' ? 'Entregado' : etapa;
+
+      const notaBox = document.getElementById('portal-nota-box');
+      const prob = String(data.problema || '').trim();
+      document.getElementById('portal-problema').textContent = prob;
+      notaBox.classList.toggle('hidden', !prob);
 
       const dirEl = document.getElementById('portal-taller-dir');
       dirEl.textContent = data.tallerDir ? `📍 ${data.tallerDir}` : '';
       dirEl.classList.toggle('hidden', !data.tallerDir);
 
-      const ordenSteps = ['Espera', 'Diagnóstico', 'Reparación', 'Listo'];
-      const idxActual = data.estado === 'Entregado' ? 3 : Math.max(0, ordenSteps.indexOf(data.estado));
+      const ordenSteps = ['Diagnóstico', 'En Revisión', 'En Arreglo', 'Listo para Retirar'];
+      const idxActual = data.estado === 'Entregado' ? 3 : Math.max(0, ordenSteps.indexOf(etapa));
       document.querySelectorAll('#portal-steps .step').forEach((el, idx) => {
         el.classList.toggle('done', idx < idxActual);
         el.classList.toggle('active', idx === idxActual);
       });
 
-      const presuBox = document.getElementById('portal-presu-box');
-      const items = Array.isArray(data.presupuestoItems) ? data.presupuestoItems : [];
-      if (items.length > 0 || data.montoTotal > 0) {
-        presuBox.classList.remove('hidden');
-        const cont = document.getElementById('portal-presu-items');
-        cont.innerHTML = '';
-        items.forEach((it) => {
-          cont.appendChild(crearElemento('div', { className: 'presu-item' }, [
-            crearElemento('span', { text: `${it.cant}x ${it.det}` }),
-            crearElemento('b', { text: formatearMoneda(it.cant * it.pre) }),
-          ]));
-        });
-        document.getElementById('portal-presu-total').textContent = formatearMoneda(data.montoTotal || 0);
-        const saldoEl = document.getElementById('portal-saldo-row');
-        const saldo = Math.max(0, (data.montoTotal || 0) - (data.montoPagado || 0));
-        if (data.montoPagado > 0 || saldo > 0) {
-          saldoEl.textContent = `Seña abonada: ${formatearMoneda(data.montoPagado || 0)}  |  Saldo restante: ${formatearMoneda(saldo)}`;
-          saldoEl.classList.remove('hidden');
-        } else {
-          saldoEl.classList.add('hidden');
-        }
-      } else {
-        presuBox.classList.add('hidden');
-      }
-
       const waTaller = normalizarTelefonoWA(data.tallerWa);
-      const abrirWaTaller = (mensaje) => {
-        const encoded = encodeURIComponent(mensaje);
-        const url = waTaller ? `https://wa.me/${waTaller}?text=${encoded}` : `https://wa.me/?text=${encoded}`;
-        window.open(url, '_blank', 'noopener');
-      };
-
-      document.getElementById('btn-portal-aprobar').onclick = () => {
-        abrirWaTaller(`Hola! Soy ${data.cliente}. Aprobo el presupuesto de mi *${data.auto}* (${data.patente}) por ${formatearMoneda(data.montoTotal || 0)}. ¡Gracias!`);
-      };
       document.getElementById('btn-portal-consultar').onclick = () => {
-        abrirWaTaller(`Hola! Soy ${data.cliente}, consulto por el estado de mi *${data.auto}* (${data.patente}).`);
+        const msg = encodeURIComponent(`Hola! Soy ${data.cliente}, consulto por el estado de mi *${data.auto}* (${data.patente}).`);
+        const url = waTaller ? `https://wa.me/${waTaller}?text=${msg}` : `https://wa.me/?text=${msg}`;
+        window.open(url, '_blank', 'noopener');
       };
     };
 
@@ -1464,6 +1437,7 @@
     });
 
     document.getElementById('btn-logout').addEventListener('click', cerrarSesion);
+    document.getElementById('btn-open-sync').addEventListener('click', () => mostrarPantalla('sync'));
 
     // Navegación
     document.querySelectorAll('.nav-tabs button[data-screen]').forEach((btn) => {
@@ -1703,7 +1677,7 @@
           patente: 'AC 482 KL',
           fecha: hoy,
           problema: 'Service 60.000 km + cambio de pastillas delanteras',
-          estado: 'Listo',
+          estado: 'Listo para Retirar',
           km: 60200,
           proximoKm: 70000,
           montoTotal: 140000,
@@ -1717,7 +1691,7 @@
           patente: 'AE 910 RT',
           fecha: hoy,
           problema: 'Check engine encendido, pérdida de potencia en ruta',
-          estado: 'Diagnóstico',
+          estado: 'En Revisión',
           km: 98400,
           proximoKm: 108000,
           montoTotal: 30000,
@@ -1731,7 +1705,7 @@
           patente: 'AA 215 MP',
           fecha: hoy,
           problema: 'Kit distribución + bomba de agua',
-          estado: 'Reparación',
+          estado: 'En Arreglo',
           km: 112000,
           proximoKm: 170000,
           montoTotal: 185000,
@@ -1745,7 +1719,7 @@
           patente: 'AF 304 ZN',
           fecha: hoy,
           problema: 'Alineación, balanceo y control de tren delantero',
-          estado: 'Espera',
+          estado: 'Diagnóstico',
           km: 41500,
           proximoKm: 51500,
           montoTotal: 38000,
