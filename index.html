@@ -6,6 +6,8 @@
   <meta name="theme-color" content="#0b0d10">
   <meta name="description" content="Sistema SaaS en tiempo real para talleres mecánicos: turnos, tablero, historial por patente, presupuestos, WhatsApp y suscripciones.">
   <title>Brizuela Competición • Gestión de Taller</title>
+  <link rel="manifest" href="manifest.webmanifest">
+  <link rel="icon" type="image/svg+xml" href="icon.svg">
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700;800&family=Space+Grotesk:wght@600;700&display=swap" rel="stylesheet">
@@ -102,6 +104,7 @@
           <h3>Trabajo / Diagnóstico</h3>
           <p id="portal-problema">Sin detalles cargados.</p>
           <p id="portal-km" class="muted-line"></p>
+          <div id="portal-checklist" class="card-meta-pro hidden"></div>
         </div>
 
         <div id="portal-presu-box" class="portal-detail-box hidden">
@@ -111,7 +114,10 @@
             <span>Total</span>
             <b id="portal-presu-total">$0</b>
           </div>
+          <p id="portal-saldo-row" class="muted-line hidden" style="margin-top:6px"></p>
         </div>
+
+        <p id="portal-taller-dir" class="muted-line hidden" style="text-align:center;margin-bottom:8px"></p>
 
         <div class="portal-wa-actions">
           <button type="button" id="btn-portal-aprobar" class="btn-wa">✅ Aprobar presupuesto por WhatsApp</button>
@@ -340,6 +346,9 @@
             <button type="button" class="btn-danger" id="btn-limpiar-presu">🗑️ Limpiar</button>
           </div>
         </div>
+
+        <!-- Hoja limpia exclusiva para Imprimir / PDF -->
+        <div id="print-sheet" class="print-only" aria-hidden="true"></div>
       </section>
 
       <!-- PANTALLA HISTORIAL POR PATENTE (PRO) -->
@@ -355,7 +364,13 @@
       <!-- PANTALLA CAJA Y RENTABILIDAD (PRO) -->
       <section id="pantalla-caja" class="screen hidden animate-in">
         <div class="panel">
-          <h2>💰 Caja, Señas y Rentabilidad</h2>
+          <div class="canned-header" style="margin-bottom:12px">
+            <h2 style="margin:0">💰 Caja, Señas y Rentabilidad</h2>
+            <div style="display:flex;gap:8px;flex-wrap:wrap;align-items:center">
+              <input id="caja-mes" type="month" style="width:auto;padding:7px 10px" title="Filtrar por mes (vacío = todo)">
+              <button type="button" id="btn-exportar-csv" class="btn-sec btn-sm">📊 Exportar Excel (.csv)</button>
+            </div>
+          </div>
           <div class="caja-kpis">
             <div class="caja-kpi"><span>Total Presupuestado</span><b id="caja-presupuestado">$0</b></div>
             <div class="caja-kpi"><span>Total Cobrado / Señas</span><b id="caja-cobrado" class="txt-green">$0</b></div>
@@ -381,8 +396,28 @@
               <span>WhatsApp oficial del taller</span>
               <input id="cfg-wa-taller" type="tel" placeholder="Ej: 2966 123456">
             </label>
+            <label class="field">
+              <span>Dirección y horarios (visible para clientes)</span>
+              <input id="cfg-dir-taller" placeholder="Ej: Av. San Martín 1234, Río Gallegos • Lun a Vie 9 a 18 hs">
+            </label>
           </div>
           <button type="button" id="btn-guardar-taller-cfg" class="btn-main">Guardar datos del taller 💾</button>
+        </div>
+
+        <div class="panel" style="margin-top: 16px;">
+          <h2>🔐 Seguridad de Cuenta</h2>
+          <p class="hint">Cambiá tu contraseña de acceso cuando lo necesites.</p>
+          <div class="form-grid">
+            <label class="field">
+              <span>Contraseña actual</span>
+              <input id="pwd-actual" type="password" placeholder="••••">
+            </label>
+            <label class="field">
+              <span>Nueva contraseña (mín. 4 caracteres)</span>
+              <input id="pwd-nueva" type="password" placeholder="••••">
+            </label>
+          </div>
+          <button type="button" id="btn-cambiar-pwd" class="btn-sec">Actualizar contraseña 🔑</button>
         </div>
 
         <div class="panel" style="margin-top: 16px;">
@@ -437,13 +472,14 @@
         </div>
 
         <div class="panel" style="margin-top: 16px;">
-          <h2>💾 Copias de Seguridad</h2>
+          <h2>💾 Copias de Seguridad y Demo</h2>
           <div class="actions-row">
             <button type="button" id="btn-exportar" class="btn-sec">⬇️ Exportar respaldo (.json)</button>
             <label class="btn-sec file-btn">
               ⬆️ Importar respaldo (.json)
               <input id="input-importar" type="file" accept=".json,application/json" hidden>
             </label>
+            <button type="button" id="btn-cargar-demo" class="btn-sec">🧪 Cargar autos de prueba</button>
           </div>
         </div>
       </section>

@@ -146,6 +146,7 @@
       config: {
         nombreTaller: String(raw?.config?.nombreTaller || currentSession?.tallerNombre || 'Brizuela Competición'),
         waTaller: String(raw?.config?.waTaller || currentSession?.tallerWa || ''),
+        dirTaller: String(raw?.config?.dirTaller || ''),
         modo: raw?.config?.modo === 'pro' ? 'pro' : 'simple',
         plan: raw?.config?.plan === 'pro' ? 'pro' : 'simple',
         suscripcionEstado: String(raw?.config?.suscripcionEstado || 'Prueba gratuita activa'),
@@ -293,13 +294,16 @@
       id: turno.id,
       tallerNombre: state.config.nombreTaller || 'Brizuela Competición',
       tallerWa: state.config.waTaller || '',
+      tallerDir: state.config.dirTaller || '',
       cliente: turno.cliente,
       auto: turno.auto,
       patente: turno.patente,
       estado: turno.estado,
       problema: turno.problema,
       km: turno.km || 0,
+      checklist: turno.checklist || {},
       montoTotal: turno.montoTotal || 0,
+      montoPagado: turno.montoPagado || 0,
       presupuestoItems: Array.isArray(turno.presupuestoItems) ? turno.presupuestoItems : [],
       updatedAt: Date.now(),
     };
@@ -726,14 +730,29 @@
     window.open(`https://wa.me/${tel}?text=${encodeURIComponent(mensajes[turno.estado] || mensajes.Espera)}`, '_blank', 'noopener');
   }
 
+  function abrirPresupuestoDeTurno(turno) {
+    state.presupuesto.turnoId = turno.id;
+    state.presupuesto.cliente = turno.cliente;
+    state.presupuesto.vehiculo = `${turno.auto} • ${turno.patente}`;
+    state.presupuesto.telefono = turno.telefono;
+    if (Array.isArray(turno.presupuestoItems) && turno.presupuestoItems.length) {
+      state.presupuesto.items = turno.presupuestoItems.map((it) => ({ ...it }));
+    }
+    persistirYSincronizar();
+    mostrarPantalla('presu');
+  }
+
   function crearTarjetaTurno(d, compacta = false) {
     const cfg = ESTADOS[d.estado] || ESTADOS.Espera;
     const pro = esModoPro();
     const saldo = Math.max(0, (d.montoTotal || 0) - (d.montoPagado || 0));
+    const chk = d.checklist || {};
+    const chkCount = ['luces', 'cubiertas', 'auxilio', 'scanner'].filter((k) => chk[k]).length;
 
     const metaPro = pro
       ? crearElemento('div', { className: 'card-meta-pro' }, [
           d.km ? crearElemento('span', { className: 'mini-tag', text: `🛣️ ${Number(d.km).toLocaleString('es-AR')} km` }) : null,
+          chkCount > 0 ? crearElemento('span', { className: 'mini-tag', text: `✓ ${chkCount}/4 check` }) : null,
           d.montoTotal > 0 ? crearElemento('span', { className: 'mini-tag', text: `💵 Total ${formatearMoneda(d.montoTotal)}` }) : null,
           saldo > 0
             ? crearElemento('span', { className: 'mini-tag debe', text: `Debe ${formatearMoneda(saldo)}` })
@@ -774,6 +793,12 @@
       }),
       pro ? crearElemento('button', {
         className: 'btn-sm btn-sec',
+        text: '🧾 Presu',
+        attrs: { type: 'button', title: 'Armar presupuesto para este auto' },
+        onClick: () => abrirPresupuestoDeTurno(d),
+      }) : null,
+      pro ? crearElemento('button', {
+        className: 'btn-sm btn-sec',
         text: '🔗 Link',
         attrs: { type: 'button', title: 'Copiar link en vivo para el cliente' },
         onClick: async () => {
@@ -786,6 +811,12 @@
             window.open(link, '_blank', 'noopener');
           }
         },
+      }) : null,
+      pro && d.estado === 'Listo' ? crearElemento('button', {
+        className: 'btn-sm btn-sec',
+        text: '📦 Entregar',
+        attrs: { type: 'button', title: 'Marcar como entregado' },
+        onClick: () => cambiarEstadoTurno(d.id, 'Entregado'),
       }) : null,
       crearElemento('button', {
         className: 'btn-sm btn-sec',
@@ -801,7 +832,7 @@
       }),
     ]);
 
-    return crearElemento('article', { className: `card ${cfg.cardClass}` }, [
+    const card = crearElemento('article', { className: `card ${cfg.cardClass}` }, [
       crearElemento('div', {}, [
         crearElemento('div', { className: 'card-header' }, [
           crearElemento('h3', { text: d.cliente }),
@@ -816,6 +847,15 @@
       actionsGrid,
       toolsRow,
     ]);
+
+    if (compacta) {
+      card.draggable = true;
+      card.addEventListener('dragstart', (ev) => {
+        ev.dataTransfer.setData('text/plain', d.id);
+      });
+    }
+
+    return card;
   }
 
   function renderTurnos() {
@@ -861,6 +901,17 @@
           ]),
           ...items.map((d) => crearTarjetaTurno(d, true)),
         ]);
+        col.addEventListener('dragover', (ev) => {
+          ev.preventDefault();
+          col.classList.add('drag-over');
+        });
+        col.addEventListener('dragleave', () => col.classList.remove('drag-over'));
+        col.addEventListener('drop', (ev) => {
+          ev.preventDefault();
+          col.classList.remove('drag-over');
+          const id = ev.dataTransfer.getData('text/plain');
+          if (id) cambiarEstadoTurno(id, est);
+        });
         kanban.appendChild(col);
       });
     } else {
@@ -875,18 +926,31 @@
     const cont = document.getElementById('canned-chips');
     cont.innerHTML = '';
     state.cannedJobs.forEach((job) => {
-      cont.appendChild(crearElemento('button', {
-        className: 'canned-chip',
-        text: `+ ${job.det} (${formatearMoneda(job.pre)})`,
-        attrs: { type: 'button' },
-        onClick: () => {
-          state.presupuesto.items.push({ id: generarId(), det: job.det, cant: 1, pre: job.pre });
-          sincronizarPresupuestoATurnoVinculado();
-          persistirYSincronizar();
-          renderPresupuesto();
-          mostrarToast(`Agregado: ${job.det}`);
-        },
-      }));
+      const wrap = crearElemento('div', { className: 'canned-chip-wrap' }, [
+        crearElemento('button', {
+          className: 'canned-chip',
+          text: `+ ${job.det} (${formatearMoneda(job.pre)})`,
+          attrs: { type: 'button' },
+          onClick: () => {
+            state.presupuesto.items.push({ id: generarId(), det: job.det, cant: 1, pre: job.pre });
+            sincronizarPresupuestoATurnoVinculado();
+            persistirYSincronizar();
+            renderPresupuesto();
+            mostrarToast(`Agregado: ${job.det}`);
+          },
+        }),
+        crearElemento('button', {
+          className: 'canned-del',
+          text: '✕',
+          attrs: { type: 'button', title: 'Quitar del catálogo' },
+          onClick: () => {
+            state.cannedJobs = state.cannedJobs.filter((j) => j.id !== job.id);
+            persistirYSincronizar();
+            renderCannedJobs();
+          },
+        }),
+      ]);
+      cont.appendChild(wrap);
     });
   }
 
@@ -988,6 +1052,45 @@
     });
 
     document.getElementById('totalPresu').textContent = formatearMoneda(total);
+    prepararHojaImpresion(total);
+  }
+
+  function prepararHojaImpresion(total) {
+    const sheet = document.getElementById('print-sheet');
+    if (!sheet) return;
+    sheet.innerHTML = '';
+    const { cliente, vehiculo, items } = state.presupuesto;
+    const rows = items.map((it) => crearElemento('tr', {}, [
+      crearElemento('td', { text: String(it.cant) }),
+      crearElemento('td', { text: it.det }),
+      crearElemento('td', { text: formatearMoneda(it.pre) }),
+      crearElemento('td', { text: formatearMoneda(it.cant * it.pre) }),
+    ]));
+
+    sheet.appendChild(crearElemento('div', { className: 'print-header' }, [
+      crearElemento('div', {}, [
+        crearElemento('h2', { text: state.config.nombreTaller || 'Brizuela Competición', attrs: { style: 'margin:0' } }),
+        state.config.dirTaller ? crearElemento('p', { text: state.config.dirTaller, attrs: { style: 'margin:4px 0 0;font-size:12px' } }) : null,
+        state.config.waTaller ? crearElemento('p', { text: `WhatsApp: ${state.config.waTaller}`, attrs: { style: 'margin:2px 0 0;font-size:12px' } }) : null,
+      ]),
+      crearElemento('div', { attrs: { style: 'text-align:right;font-size:12px' } }, [
+        crearElemento('strong', { text: 'PRESUPUESTO' }),
+        crearElemento('p', { text: `Fecha: ${fechaHoyLocal()}`, attrs: { style: 'margin:4px 0 0' } }),
+      ]),
+    ]));
+    sheet.appendChild(crearElemento('p', { text: `Cliente: ${cliente || '-'}   |   Vehículo: ${vehiculo || '-'}` }));
+    sheet.appendChild(crearElemento('table', { className: 'print-table' }, [
+      crearElemento('thead', {}, [
+        crearElemento('tr', {}, [
+          crearElemento('th', { text: 'Cant.' }),
+          crearElemento('th', { text: 'Detalle' }),
+          crearElemento('th', { text: 'Unitario' }),
+          crearElemento('th', { text: 'Subtotal' }),
+        ]),
+      ]),
+      crearElemento('tbody', {}, rows),
+    ]));
+    sheet.appendChild(crearElemento('div', { className: 'print-total', text: `TOTAL ESTIMADO: ${formatearMoneda(total)}` }));
   }
 
   // --- Historial por Patente (Pro) ---
@@ -1038,19 +1141,48 @@
   }
 
   // --- Caja y Rentabilidad (Pro) ---
+  function getTurnosCajaFiltrados() {
+    const mes = (document.getElementById('caja-mes')?.value || '').trim();
+    return mes ? state.turnos.filter((t) => (t.fecha || '').startsWith(mes)) : state.turnos;
+  }
+
+  function exportarCajaCSV() {
+    const lista = getTurnosCajaFiltrados();
+    if (!lista.length) {
+      mostrarToast('No hay registros para exportar');
+      return;
+    }
+    const esc = (v) => `"${String(v ?? '').replace(/"/g, '""')}"`;
+    const encabezados = ['Fecha', 'Cliente', 'Patente', 'Vehiculo', 'Estado', 'Total', 'Cobrado', 'Saldo'];
+    const filas = lista.map((t) => {
+      const debe = Math.max(0, (t.montoTotal || 0) - (t.montoPagado || 0));
+      return [t.fecha, t.cliente, t.patente, t.auto, t.estado, t.montoTotal || 0, t.montoPagado || 0, debe].map(esc).join(',');
+    });
+    const csv = `\uFEFF${[encabezados.join(','), ...filas].join('\n')}`;
+    const blob = new Blob([csv], { type: 'text/csv;charset=utf-8;' });
+    const url = URL.createObjectURL(blob);
+    const a = document.createElement('a');
+    a.href = url;
+    a.download = `caja-taller-${document.getElementById('caja-mes')?.value || fechaHoyLocal()}.csv`;
+    a.click();
+    URL.revokeObjectURL(url);
+    mostrarToast('Planilla CSV descargada');
+  }
+
   function renderCaja() {
     let presupuestado = 0;
     let cobrado = 0;
     const conSaldo = [];
+    const listaCaja = getTurnosCajaFiltrados();
 
-    state.turnos.forEach((t) => {
+    listaCaja.forEach((t) => {
       presupuestado += t.montoTotal || 0;
       cobrado += t.montoPagado || 0;
       const debe = Math.max(0, (t.montoTotal || 0) - (t.montoPagado || 0));
       if (debe > 0) conSaldo.push({ turno: t, debe });
     });
 
-    const conMonto = state.turnos.filter((t) => t.montoTotal > 0);
+    const conMonto = listaCaja.filter((t) => t.montoTotal > 0);
     const ticket = conMonto.length ? Math.round(presupuestado / conMonto.length) : 0;
 
     document.getElementById('caja-presupuestado').textContent = formatearMoneda(presupuestado);
@@ -1061,7 +1193,7 @@
     const cont = document.getElementById('lista-pendientes');
     cont.innerHTML = '';
     if (!conSaldo.length) {
-      cont.appendChild(crearElemento('p', { className: 'empty-state', text: '¡Excelente! No tenés saldos pendientes por cobrar.' }));
+      cont.appendChild(crearElemento('p', { className: 'empty-state', text: '¡Excelente! No tenés saldos pendientes por cobrar en este período.' }));
       return;
     }
 
@@ -1071,18 +1203,41 @@
           crearElemento('strong', { text: `${turno.cliente} • ${turno.patente}` }),
           crearElemento('small', { text: `Total ${formatearMoneda(turno.montoTotal)} | Seña ${formatearMoneda(turno.montoPagado)} | Debe ${formatearMoneda(debe)}` }),
         ]),
-        crearElemento('button', {
-          className: 'btn-sm btn-listo',
-          text: '💰 Cobrar todo',
-          attrs: { type: 'button' },
-          onClick: () => {
-            turno.montoPagado = turno.montoTotal;
-            turno.updatedAt = Date.now();
-            persistirYSincronizar();
-            renderTodo();
-            mostrarToast('Pago completo registrado');
-          },
-        }),
+        crearElemento('div', { style: 'display:flex;gap:6px;flex-wrap:wrap' }, [
+          crearElemento('button', {
+            className: 'btn-sm btn-sec',
+            text: '+ Abono',
+            attrs: { type: 'button' },
+            onClick: () => {
+              const ingreso = prompt(`¿Cuánto abonó ${turno.cliente}? (Saldo actual: ${formatearMoneda(debe)})`);
+              if (ingreso === null) return;
+              const monto = parseFloat(ingreso);
+              if (!Number.isFinite(monto) || monto <= 0) {
+                mostrarToast('Ingresá un monto válido');
+                return;
+              }
+              turno.montoPagado = Math.min(turno.montoTotal, (turno.montoPagado || 0) + monto);
+              turno.updatedAt = Date.now();
+              persistirYSincronizar();
+              sincronizarSeguimientoPublico(turno);
+              renderTodo();
+              mostrarToast('Abono registrado');
+            },
+          }),
+          crearElemento('button', {
+            className: 'btn-sm btn-listo',
+            text: '💰 Cobrar todo',
+            attrs: { type: 'button' },
+            onClick: () => {
+              turno.montoPagado = turno.montoTotal;
+              turno.updatedAt = Date.now();
+              persistirYSincronizar();
+              sincronizarSeguimientoPublico(turno);
+              renderTodo();
+              mostrarToast('Pago completo registrado');
+            },
+          }),
+        ]),
       ]));
     });
   }
@@ -1091,6 +1246,7 @@
   function cargarCamposAjustes() {
     document.getElementById('cfg-nombre-taller').value = state.config.nombreTaller || '';
     document.getElementById('cfg-wa-taller').value = state.config.waTaller || '';
+    document.getElementById('cfg-dir-taller').value = state.config.dirTaller || '';
     document.getElementById('cfg-plan').value = state.config.plan || 'simple';
     document.getElementById('cfg-mp-link').value = state.config.mpLink || '';
     document.getElementById('sub-estado-texto').textContent = state.config.suscripcionEstado || 'Prueba gratuita activa';
@@ -1149,6 +1305,23 @@
       document.getElementById('portal-problema').textContent = data.problema || 'Revisión general en curso.';
       document.getElementById('portal-km').textContent = data.km ? `Kilometraje registrado: ${Number(data.km).toLocaleString('es-AR')} km` : '';
 
+      const chkBox = document.getElementById('portal-checklist');
+      const labelsChk = [
+        ['luces', '💡 Luces OK'],
+        ['cubiertas', '🛞 Cubiertas OK'],
+        ['auxilio', '🧰 Auxilio'],
+        ['scanner', '💻 Escaneo'],
+      ];
+      chkBox.innerHTML = '';
+      labelsChk.forEach(([k, txt]) => {
+        if (data.checklist?.[k]) chkBox.appendChild(crearElemento('span', { className: 'mini-tag', text: txt }));
+      });
+      chkBox.classList.toggle('hidden', chkBox.children.length === 0);
+
+      const dirEl = document.getElementById('portal-taller-dir');
+      dirEl.textContent = data.tallerDir ? `📍 ${data.tallerDir}` : '';
+      dirEl.classList.toggle('hidden', !data.tallerDir);
+
       const ordenSteps = ['Espera', 'Diagnóstico', 'Reparación', 'Listo'];
       const idxActual = data.estado === 'Entregado' ? 3 : Math.max(0, ordenSteps.indexOf(data.estado));
       document.querySelectorAll('#portal-steps .step').forEach((el, idx) => {
@@ -1169,6 +1342,14 @@
           ]));
         });
         document.getElementById('portal-presu-total').textContent = formatearMoneda(data.montoTotal || 0);
+        const saldoEl = document.getElementById('portal-saldo-row');
+        const saldo = Math.max(0, (data.montoTotal || 0) - (data.montoPagado || 0));
+        if (data.montoPagado > 0 || saldo > 0) {
+          saldoEl.textContent = `Seña abonada: ${formatearMoneda(data.montoPagado || 0)}  |  Saldo restante: ${formatearMoneda(saldo)}`;
+          saldoEl.classList.remove('hidden');
+        } else {
+          saldoEl.classList.add('hidden');
+        }
       } else {
         presuBox.classList.add('hidden');
       }
@@ -1339,8 +1520,11 @@
         state.presupuesto.cliente = turno.cliente;
         state.presupuesto.vehiculo = `${turno.auto} • ${turno.patente}`;
         state.presupuesto.telefono = turno.telefono;
+        if (state.presupuesto.items.length === 0 && Array.isArray(turno.presupuestoItems) && turno.presupuestoItems.length) {
+          state.presupuesto.items = turno.presupuestoItems.map((it) => ({ ...it }));
+        }
       }
-      sincronizarPresupuestoATurnoVinculado();
+      if (state.presupuesto.items.length > 0) sincronizarPresupuestoATurnoVinculado();
       persistirYSincronizar();
       renderPresupuesto();
     });
@@ -1388,16 +1572,58 @@
       renderPresupuesto();
     });
 
-    // Historial Patentes
+    // Historial Patentes & Caja
     document.getElementById('buscador-patente').addEventListener('input', renderHistorialPatentes);
+    document.getElementById('caja-mes').addEventListener('change', renderCaja);
+    document.getElementById('btn-exportar-csv').addEventListener('click', exportarCajaCSV);
 
-    // Ajustes Taller & MP & Sync
+    // Ajustes Taller & Seguridad & MP & Sync
     document.getElementById('btn-guardar-taller-cfg').addEventListener('click', () => {
       state.config.nombreTaller = document.getElementById('cfg-nombre-taller').value.trim() || 'Brizuela Competición';
       state.config.waTaller = document.getElementById('cfg-wa-taller').value.trim();
+      state.config.dirTaller = document.getElementById('cfg-dir-taller').value.trim();
       persistirYSincronizar();
       actualizarEncabezado();
       mostrarToast('Datos del taller guardados');
+    });
+
+    document.getElementById('btn-cambiar-pwd').addEventListener('click', async () => {
+      const actual = document.getElementById('pwd-actual').value;
+      const nueva = document.getElementById('pwd-nueva').value;
+      if (!actual || nueva.length < 4) {
+        mostrarToast('Ingresá tu contraseña actual y una nueva de al menos 4 caracteres');
+        return;
+      }
+      const locales = getCuentasLocales();
+      const userKey = currentSession?.uid;
+      const cuenta = locales[userKey];
+      if (!cuenta) {
+        mostrarToast('Cambio de clave disponible solo para cuentas locales/estándar');
+        return;
+      }
+      const check = await hashPassword(actual, cuenta.salt);
+      if (check !== cuenta.passHash) {
+        mostrarToast('La contraseña actual no coincide');
+        return;
+      }
+      cuenta.passHash = await hashPassword(nueva, cuenta.salt);
+      locales[userKey] = cuenta;
+      localStorage.setItem(ACCOUNTS_KEY, JSON.stringify(locales));
+      const base = getFirebaseBase();
+      if (base) {
+        try {
+          await fetch(`${base}/cuentas/${encodeURIComponent(userKey)}.json`, {
+            method: 'PUT',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify(cuenta),
+          });
+        } catch {
+          // Guardado local igualmente
+        }
+      }
+      document.getElementById('pwd-actual').value = '';
+      document.getElementById('pwd-nueva').value = '';
+      mostrarToast('Contraseña actualizada correctamente');
     });
 
     document.getElementById('btn-guardar-mp').addEventListener('click', () => {
@@ -1464,6 +1690,76 @@
       };
       reader.readAsText(file);
       e.target.value = '';
+    });
+
+    document.getElementById('btn-cargar-demo').addEventListener('click', () => {
+      if (!confirm('¿Agregar 4 vehículos de prueba para demostrar el sistema?')) return;
+      const hoy = fechaHoyLocal();
+      const demos = [
+        {
+          cliente: 'Martín Gómez',
+          telefono: '2966 411223',
+          auto: 'VW Gol Trend 2018',
+          patente: 'AC 482 KL',
+          fecha: hoy,
+          problema: 'Service 60.000 km + cambio de pastillas delanteras',
+          estado: 'Listo',
+          km: 60200,
+          proximoKm: 70000,
+          montoTotal: 140000,
+          montoPagado: 50000,
+          checklist: { luces: true, cubiertas: true, auxilio: true, scanner: true },
+        },
+        {
+          cliente: 'Laura Fernández',
+          telefono: '2966 558899',
+          auto: 'Toyota Hilux 2021',
+          patente: 'AE 910 RT',
+          fecha: hoy,
+          problema: 'Check engine encendido, pérdida de potencia en ruta',
+          estado: 'Diagnóstico',
+          km: 98400,
+          proximoKm: 108000,
+          montoTotal: 30000,
+          montoPagado: 0,
+          checklist: { luces: true, cubiertas: true, auxilio: true, scanner: true },
+        },
+        {
+          cliente: 'Carlos Díaz',
+          telefono: '2966 334455',
+          auto: 'Ford Fiesta Kinetic 2016',
+          patente: 'AA 215 MP',
+          fecha: hoy,
+          problema: 'Kit distribución + bomba de agua',
+          estado: 'Reparación',
+          km: 112000,
+          proximoKm: 170000,
+          montoTotal: 185000,
+          montoPagado: 80000,
+          checklist: { luces: true, cubiertas: false, auxilio: true, scanner: false },
+        },
+        {
+          cliente: 'Sofía Méndez',
+          telefono: '2966 770011',
+          auto: 'Peugeot 208 2022',
+          patente: 'AF 304 ZN',
+          fecha: hoy,
+          problema: 'Alineación, balanceo y control de tren delantero',
+          estado: 'Espera',
+          km: 41500,
+          proximoKm: 51500,
+          montoTotal: 38000,
+          montoPagado: 0,
+          checklist: { luces: true, cubiertas: true, auxilio: true, scanner: false },
+        },
+      ].map(normalizarTurno);
+
+      state.turnos = [...demos, ...state.turnos];
+      persistirYSincronizar();
+      demos.forEach((d) => sincronizarSeguimientoPublico(d));
+      renderTodo();
+      mostrarPantalla('turnos');
+      mostrarToast('🧪 4 autos de prueba cargados');
     });
 
     // Alternador al final de la ventana principal (Simple <-> Pro)

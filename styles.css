@@ -894,18 +894,53 @@ button:active,
   gap: 6px;
 }
 
-.canned-chip {
+.canned-chip-wrap {
+  display: inline-flex;
+  align-items: center;
   background: var(--surface);
-  color: var(--text);
   border: 1px solid var(--border-strong);
   border-radius: 999px;
-  padding: 6px 11px;
+  overflow: hidden;
+  transition: border-color 0.15s;
+}
+
+.canned-chip-wrap:hover {
+  border-color: var(--accent);
+}
+
+.canned-chip {
+  background: transparent;
+  color: var(--text);
+  border-radius: 0;
+  padding: 6px 10px 6px 12px;
   font-size: 12px;
   font-weight: 600;
 }
 
-.canned-chip:hover {
+.canned-del {
+  background: transparent;
+  color: var(--muted);
+  border-radius: 0;
+  padding: 6px 9px 6px 4px;
+  font-size: 11px;
+  font-weight: 800;
+}
+
+.canned-del:hover {
+  color: var(--danger);
+}
+
+.kanban-col.drag-over {
   border-color: var(--accent);
+  background: rgba(245, 183, 0, 0.08);
+}
+
+.card[draggable="true"] {
+  cursor: grab;
+}
+
+.print-only {
+  display: none;
 }
 
 .presu-add-row {
@@ -1239,15 +1274,43 @@ button:active,
 @media print {
   body {
     background: #fff !important;
-    color: #000 !important;
+    color: #111 !important;
     padding: 0 !important;
   }
-  .nav-tabs, .topbar-right, .stats, .mode-footer, .presu-add-row, .canned-box, .actions-row, #btn-open-sub {
+  .topbar, .nav-tabs, .stats, .mode-footer, #pantalla-presu > .panel {
     display: none !important;
   }
-  .panel, .presu-item {
-    background: #fff !important;
-    color: #000 !important;
-    border-color: #ccc !important;
+  .print-only {
+    display: block !important;
+    padding: 20px;
+    color: #111 !important;
+  }
+  .print-header {
+    display: flex;
+    justify-content: space-between;
+    align-items: flex-start;
+    border-bottom: 2px solid #111;
+    padding-bottom: 12px;
+    margin-bottom: 16px;
+  }
+  .print-table {
+    width: 100%;
+    border-collapse: collapse;
+    margin: 14px 0;
+  }
+  .print-table th, .print-table td {
+    border-bottom: 1px solid #ddd;
+    padding: 8px 6px;
+    text-align: left;
+    font-size: 13px;
+  }
+  .print-table th:last-child, .print-table td:last-child {
+    text-align: right;
+  }
+  .print-total {
+    text-align: right;
+    font-size: 18px;
+    font-weight: 800;
+    margin-top: 12px;
   }
 }
